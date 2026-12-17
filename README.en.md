@@ -13,6 +13,32 @@ Compare direct trigonometry with lookup tables using two synchronized retro bull
 
 <img src="screenshots/lut-390.webp" alt="Side-by-side bullet paths and controls on mobile" width="320">
 
+## How it works, in pictures
+
+### 1. Nearest lookup versus linear interpolation
+
+![At 16 samples, nearest lookup clusters trajectories into discrete rays. Linear interpolation reduces maximum vector error from 0.1959 to 0.0192.](art/lut-01-rays.en.svg)
+
+The diagrams feed identical angles into [the app’s sampler](src/lut.ts). Nearest lookup rounds to one sample; linear interpolation blends its two neighbors. For 30° between 22.5° and 45°, their weights are 2/3 and 1/3. The error labels come from a separate 16,384-angle scan.
+
+### 2. Turn an angle into a table index
+
+![Convert the angle to an index, read sin at i and cos a quarter turn later, then multiply by bullet speed.](art/lut-02-lookup.en.svg)
+
+Both components read from one sine table. Interpolating each component separately does not guarantee that the result stays exactly on the unit circle.
+
+### 3. Use symmetry to store just one quarter
+
+![Store 0–90°. Recover the other quarters by reversing the order, flipping the sign, or both.](art/lut-03-symmetry.en.svg)
+
+### 4. Compare actual table sizes
+
+![At 64 samples, full is 256 B; half 128 B; quarter 68 B; fixed point 34 B; interpolated 68 B.](art/lut-04-memory.en.svg)
+
+### 5. Benchmark on your own device
+
+![Run 524,288 pairs on each method, rotate method order over seven rounds, and compare medians without rendering or table setup.](art/lut-05-benchmark.en.svg)
+
 Historical reference: [NES Elite's SNE table, annotated disassembly](https://elite.bbcelite.com/nes/bank_7/variable/sne.html). This is a comparative lab, not an emulator or a reimplementation of the game.
 
 ## Run locally
