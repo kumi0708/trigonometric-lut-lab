@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10110f"><meta name="description" content="弾幕を使って三角関数の直接計算とLUTを比較。軌道・誤差・メモリ・実測速度を調べる技術デモ。">
+<title>Trigonometric LUT Lab｜三角関数の計算と参照</title>
+<link rel="stylesheet" href="./ui.css?v=1"></head>
+<body><main>
+<header><div class="rail"><span>GAME OPTIMIZATION LAB <i>///</i> 01</span><a href="#guide">仕組みを見る ↘</a></div>
+<div class="intro"><div><b class="tag">VECTOR PROCESSING / 実験端末</b><h1>Trigonometric <em>LUT Lab</em></h1></div><p>三角関数を、計算するか。<br>それとも、表から読むか。</p></div></header>
+<section aria-label="軌道の比較" class="stage">
+<div class="stagehead"><div><span class="eyebrow">01 / VECTOR VIEW</span><h2>弾幕の軌道を比較</h2></div><div class="transport"><button id="play" type="button">▶ 再生</button><button id="reset" type="button">↺ 初期姿勢</button></div></div>
+<div class="canvasgrid">
+<figure><figcaption><b class="reference">A</b> 直接計算 <code>Math.sin / cos</code></figcaption><canvas id="exact" aria-label="基準となる直接計算の軌道"></canvas></figure>
+<figure><figcaption><b class="candidate">B</b> <span id="activeMethod">Quarter LUT</span> <code id="angleStep">22.5° / STEP</code></figcaption><canvas id="approx" aria-label="選択方式の軌道。破線は直接計算の基準軌道"></canvas></figure>
+</div>
+<div class="caption"><span><i class="swatch cyan"></i>基準</span><span><i class="swatch amber"></i>比較方式</span><span><i class="swatch rose"></i>選択角のずれ</span><span id="frame">静止表示</span></div>
+</section>
+<section class="inputs" aria-label="実験設定">
+<div class="control"><label for="method">比較方式</label><select id="method"><option value="direct">直接計算</option><option value="full">Full LUT / 全周</option><option value="half">Half LUT / 半周</option><option value="quarter" selected>Quarter LUT / 1/4周</option><option value="fixed">Fixed-point LUT / 整数値</option><option value="interp">Interpolated LUT / 線形補間</option></select></div>
+<div class="control"><label for="segments">円周の分割数</label><select id="segments"><option>8</option><option selected>16</option><option>32</option><option>64</option><option>128</option><option>256</option><option>512</option><option>1024</option></select></div>
+<div class="control"><label for="dots">弾の計算数</label><select id="dots"><option>100</option><option value="500" selected>500</option><option value="2000">2,000</option><option value="10000">10,000</option><option value="50000">50,000</option><option value="100000">100,000</option></select></div>
+<div class="control"><label for="pattern">弾幕パターン</label><select id="pattern"><option value="ring">円形波</option><option value="spiral">らせん</option><option value="fan">扇形</option></select></div>
+<div class="control probe"><label for="probe">調べる角度 <output id="probeValue" for="probe">34°</output></label><input id="probe" type="range" min="0" max="359" value="34"></div>
+<div class="toggles"><label><input id="interpolation" type="checkbox"> 線形補間</label><label><input id="ghost" type="checkbox" checked> 基準の破線を重ねる</label></div>
+</section>
+<div class="analysisgrid">
+<section class="report"><span class="eyebrow">02 / ERROR &amp; MEMORY</span><h2>精度と容量</h2>
+<div class="metrics"><div><small>最大ベクトル誤差</small><strong id="max">—</strong></div><div><small>テーブル容量</small><strong id="memory">—</strong></div><div><small>選択角の方向ずれ</small><strong id="deviation">—</strong></div></div>
+<p id="detail">—</p><div id="storage" aria-label="同じ分割数で保存領域を比較"></div><p class="sub">誤差は全周16,384点のサンプル。表示する容量は配列の実バイト数。</p>
+</section>
+<section class="report" aria-labelledby="benchtitle"><span class="eyebrow">03 / TIMING</span><h2 id="benchtitle">この端末で速度を測る</h2><p class="sub">各方式を同じ角度列で比較。描画は含めません。</p>
+<button type="button" class="action" id="bench">実測する ↗</button><div class="sub" id="benchStatus" role="status">未計測</div>
+<div id="benchResults"></div></section>
+</div>
+<section id="guide" class="report guide"><span class="eyebrow">04 / HOW IT WORKS</span><h2>表を小さくしても、全周を作れる</h2><div class="steps">
+<article><h3>01 角度を番号にする</h3><p>円周を N 分割。最近傍なら最も近い番号を選ぶため、N が小さいと違う角度の弾が同じ方向に飛びます。</p></article>
+<article><h3>02 半周・1/4周を再利用</h3><p>半周は符号を反転。1/4周は左右を折り返して符号を反転します。cos は sin を90°ずらして取得します。</p></article>
+<article><h3>03 隣り合う値の間を補間</h3><p>線形補間で向きのずれは小さくなりますが、ベクトル長は厳密に1とは限りません。速さの差は端末ごとに実測できます。</p></article></div>
+<p class="sub">16分割で「線形補間」を切り替えると差が分かりやすくなります。固定小数点モードは値を符号付き16ビット整数で保存し、出力時に実数へ戻します。</p></section>
+<footer><a href="https://github.com/kumi0708/trigonometric-lut-lab">GitHub / ソース・README ↗</a><span>TypeScript + Canvas 2D</span></footer>
+<noscript>このデモにはJavaScriptが必要です。</noscript></main>
+<script type="module" src="./js/app.js?v=1"></script></body></html>

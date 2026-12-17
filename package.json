@@ -1,0 +1,1 @@
+{"name":"trigonometric-lut-lab","private":true,"type":"module","scripts":{"build":"tsc -p tsconfig.json","test":"npm run build && node --test","serve":"python3 -m http.server 8000 --directory docs"},"devDependencies":{"typescript":"5.9.3"}}
