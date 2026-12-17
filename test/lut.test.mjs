@@ -41,3 +41,8 @@ test('bad resolutions and methods are rejected',()=>{
   for(const n of [3,10,16.1,2048,NaN])assert.throws(()=>makeSampler('quarter',n),RangeError);
   assert.throws(()=>makeSampler('invalid',16),RangeError);
 });
+test('Elite-style table: 32 unsigned bytes, peak clamped to 255, all quadrants',()=>{
+  const s=makeSampler('byte',64);
+  assert.equal(s.bytes,32);assert.equal(s.table[0],0);assert.equal(s.table[16],255);
+  for(let i=-64;i<=128;i++){const a=i*TAU/64;s.pair(a,vec);assert(Math.hypot(vec[0]-Math.cos(a),vec[1]-Math.sin(a))<.006);}
+});

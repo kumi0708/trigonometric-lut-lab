@@ -1,46 +1,100 @@
-# Trigonometric LUT Lab
+[日本語](README.md) | **English**
 
-[Open demo](https://kumi0708.github.io/trigonometric-lut-lab/) · [日本語](README.md)
+# 32 BYTES — the bullet-hell shooter that never computes trigonometry
 
-Compare direct trigonometry with lookup tables using two synchronized retro bullet patterns. At 16 samples, nearest lookup groups many directions into visibly discrete rays. Turn on linear interpolation and watch the paths and error change. The angle slider overlays a single reference ray on the approximation.
+Every bullet's direction comes from a 32-byte sine table. Change how fine the table is and **the paths of the bullets themselves change**.
 
-![Desktop comparison: Math.sin/cos and a 16-step quarter LUT](screenshots/lut-1360.webp)
+### ▶ [Play in your browser](https://kumi0708.github.io/trigonometric-lut-lab/?lang=en)
 
-- Direct math, full/half/quarter tables, 16-bit fixed point, and an interpolated quarter table.
-- 8–1,024 angular samples, three patterns, and 100–100,000 computed positions **per view**. Rendering is subsampled above 2,500 points per view.
-- Real typed-array storage and sampled maximum/RMS vector error. Full stores N Float32 values, half stores N/2, quarter stores N/4+1. Fixed uses the quarter layout with Int16 values; interpolated uses the Float32 quarter layout.
-- The on-device worker benchmark rotates the method order and compares the median of seven runs of 524,288 sin/cos pairs on equal inputs after warmup. It excludes rendering and table creation. Results depend on the JS engine and hardware; LUTs are not necessarily faster. Separately, the canvas readout includes CPU-side computation and drawing commands, not GPU completion.
+[![Title screen](docs/images/hero.png)](https://kumi0708.github.io/trigonometric-lut-lab/?lang=en)
 
-<img src="screenshots/lut-390.webp" alt="Side-by-side bullet paths and controls on mobile" width="320">
+| [Play](https://kumi0708.github.io/trigonometric-lut-lab/?lang=en#/play) | [Lab](https://kumi0708.github.io/trigonometric-lut-lab/?lang=en#/lab) | [Find the wave](https://kumi0708.github.io/trigonometric-lut-lab/?lang=en#/lab/wave) | [How it works](https://kumi0708.github.io/trigonometric-lut-lab/?lang=en#/how) |
+|---|---|---|---|
+| Three stages, ending with a black hole binary | Direct math and a table, side by side | Match templates against noise | Four pictures you can touch |
 
-## How it works, in pictures
+## Until you grab the ROM, the game is choking
 
-### 1. Nearest lookup versus linear interpolation
+<img src="docs/images/rom.gif" width="720" alt="A stuttering screen jumps to full speed when the ROM is collected, and rings of golden bullets burst out">
 
-![At 16 samples, nearest lookup clusters trajectories into discrete rays. Linear interpolation reduces maximum vector error from 0.1959 to 0.0192.](art/lut-01-rays.en.svg)
+At first the game computes every direction with trigonometry. CPU load climbs to around 1,000% and the screen stutters. Collect the ROM holding the lookup table (LUT) and the same bullets run at full speed.
 
-The diagrams feed identical angles into [the app’s sampler](src/lut.ts). Nearest lookup rounds to one sample; linear interpolation blends its two neighbors. For 30° between 22.5° and 45°, their weights are 2/3 and 1/3. The error labels come from a separate 16,384-angle scan.
+The load comes from the number of sin/cos pairs actually evaluated, on an illustrative 1.79 MHz, 60 fps machine. We assume 1,500 cycles to compute a pair and 40 to look it up.
 
-### 2. Turn an angle into a table index
+## The table's resolution becomes the gaps
 
-![Convert the angle to an index, read sin at i and cos a quarter turn later, then multiply by bullet speed.](art/lut-02-lookup.en.svg)
+<img src="docs/images/table.gif" width="720" alt="Direct math on the left, a table on the right. Eight steps collapse bullets into rays; 256 steps look almost identical">
 
-Both components read from one sine table. Interpolating each component separately does not guarantee that the result stays exactly on the unit circle.
+| Steps per circle | Table | Bullet paths | Score |
+|---:|---:|---|---:|
+| 8 | 4 B | Eight rays with wide gaps | ×1 |
+| 16 | 8 B | | ×2 |
+| 32 | 16 B | | ×3 |
+| **64** | **32 B** | Same as Elite on the NES | ×5 |
+| 256 | 128 B | Almost smooth | ×8 |
 
-### 3. Use symmetry to store just one quarter
+The music is synthesized from the same table, so fewer steps sound harsher.
 
-![Store 0–90°. Recover the other quarters by reversing the order, flipping the sign, or both.](art/lut-03-symmetry.en.svg)
+## Controls
 
-### 4. Compare actual table sizes
+| Action | Keyboard | Touch |
+|---|---|---|
+| Move (shots are automatic) | Arrows, WASD | Drag |
+| Coarser / finer table | Z / X | − / ＋ |
+| Compute directly and dodge in the slowdown | Hold Shift or Space | Hold "Direct calc" |
+| Pause / sound | P / M | Ⅱ / Sound |
 
-![At 64 samples, full is 256 B; half 128 B; quarter 68 B; fixed point 34 B; interpolated 68 B.](art/lut-04-memory.en.svg)
+## It ends with gravitational waves
 
-### 5. Benchmark on your own device
+<img src="docs/images/merge.gif" width="720" alt="Two black holes swallow the bullets and merge while the spacetime grid ripples and the waveform speeds up and fades">
 
-![Run 524,288 pairs on each method, rotate method order over seven rounds, and compare medians without rendering or table setup.](art/lut-05-benchmark.en.svg)
+The closer the binary is to defeat, the faster it spins and the tighter the waveform gets. LIGO searches also prepare the answers in advance: the GstLAL search in the fourth observing run used about 1.82 million theoretical waveforms.
 
-Historical reference: [NES Elite's SNE table, annotated disassembly](https://elite.bbcelite.com/nes/bank_7/variable/sne.html). This is a comparative lab, not an emulator or a reimplementation of the game.
+The [lab](https://kumi0708.github.io/trigonometric-lut-lab/?lang=en#/lab/wave) lets you do the same with 96. It is a simplified equal-mass model in white noise, not real data.
 
-## Run locally
+[![A waveform found in the noise](docs/images/wave.png)](https://kumi0708.github.io/trigonometric-lut-lab/?lang=en#/lab/wave)
 
-`npm ci`, `npm test`, then `npm run serve` (Node.js + Python 3). Open <http://localhost:8000>. Sources are in `src/`; compiled JavaScript is checked in under `docs/js/`. GitHub Pages serves `/docs` from `main`. No runtime dependencies or API keys.
+## How a lookup table works
+
+### Turn an angle into an index
+
+![Read sin at index i and cos a quarter turn later](art/lut-02-lookup.en.svg)
+
+### Store a part, recover the rest
+
+![Store 0–90° and recover the rest by reversing and flipping signs](art/lut-03-symmetry.en.svg)
+
+### Blend neighbours to shrink the error
+
+![At 16 steps the maximum error is 0.1959 with nearest lookup and 0.0192 with interpolation](art/lut-01-rays.en.svg)
+
+### Storage depends on the format
+
+![At 64 steps: full 256 B, half 128 B, quarter 68 B, fixed point 34 B](art/lut-04-memory.en.svg)
+
+| Method | What is stored | Size at 64 steps |
+|---|---|---:|
+| Full | N Float32 | 256 B |
+| Half | N/2 Float32 | 128 B |
+| Quarter, interpolated | N/4+1 Float32 | 68 B |
+| Fixed-point | N/4+1 Int16 | 34 B |
+| **Elite-style** | N/2 Uint8, with 1.0 clamped to 255 | **32 B** |
+
+## Is it still faster today?
+
+Race seven methods on your own device in the lab. **Direct math may well win**: modern CPUs are quick at trigonometry, and tables pay off most where computing is slow. The race compares medians of seven runs of 524,288 pairs, without drawing or table setup.
+
+## Implementation
+
+- TypeScript and Canvas 2D only. No runtime libraries or image assets: sprites, planets, black holes and sound are generated in code (text uses DotGothic16 from Google Fonts)
+- The table is in [src/lut.ts](src/lut.ts), the game in [src/game.ts](src/game.ts), waveform matching in [src/chirp.ts](src/chirp.ts)
+- Aiming and collision do not use the table. Only bullet, enemy and ship movement counts toward CPU load
+
+```bash
+npm ci
+npm test
+npm run serve
+```
+
+Open <http://localhost:8000> (needs Node.js and Python 3). GitHub Pages serves `/docs` from `main`.
+
+Reference: [the sine table in NES Elite, annotated source](https://elite.bbcelite.com/nes/bank_7/variable/sne.html). This compares techniques; it does not recreate the original game.

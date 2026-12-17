@@ -1,23 +1,26 @@
 export const TAU = 2 * Math.PI;
-export const methods = ['direct','full','half','quarter','fixed','interp'] as const;
+export const methods = ['direct','full','half','quarter','fixed','interp','byte'] as const;
 export type Method = typeof methods[number];
-export type Sampler = { method: Method, n: number, mode: 'nearest'|'linear', bytes: number, entries: number, pair: (angle:number, out:Float64Array)=>void, fold:(i:number)=>number };
+export type Sampler = { method: Method, n: number, mode: 'nearest'|'linear', bytes: number, entries: number, table: ArrayLike<number>, pair: (angle:number, out:Float64Array)=>void, fold:(i:number)=>number };
 const SCALE = 32767, FRAC = 65536;
 export function makeSampler(method: Method, n: number, interpolation = false): Sampler {
   if (!methods.includes(method) || !Number.isInteger(n) || n < 8 || n > 1024 || (n & (n-1)) !== 0) throw new RangeError('Use a power of two from 8 to 1024');
   const linear = method === 'interp' || interpolation;
   const mask=n-1, h=n>>1, q=n>>2;
   const fixed=method==='fixed';
-  const entries=method==='direct'?0:method==='full'?n:method==='half'?h:q+1;
-  const table=fixed?new Int16Array(entries):new Float32Array(entries);
+  // NES版Eliteと同じ形式。半周を符号なし8ビットで持ち、1.0は255に収める
+  const byte=method==='byte';
+  const half=method==='half'||byte;
+  const entries=method==='direct'?0:method==='full'?n:half?h:q+1;
+  const table=fixed?new Int16Array(entries):byte?new Uint8Array(entries):new Float32Array(entries);
   for(let i=0;i<entries;i++) {
     const v=Math.sin(TAU*i/n);
-    table[i]=fixed ? Math.round(SCALE*v) : v;
+    table[i]=fixed ? Math.round(SCALE*v) : byte ? Math.min(255,Math.round(256*v)) : v;
   }
   const fold=(i:number):number=>{
     i &= mask;
     if (method==='full') return i;
-    if (method==='half') return i & (h-1);
+    if (half) return i & (h-1);
     const j=i & (h-1);
     return j<=q ? j : h-j;
   };
@@ -27,7 +30,7 @@ export function makeSampler(method: Method, n: number, interpolation = false): S
   };
   const lerp = fixed ? (a:number,b:number,f:number)=>a+Math.round((b-a)*Math.floor(f*FRAC)/FRAC) :
     (a:number,b:number,f:number)=>a+(b-a)*f;
-  const norm = fixed ? 1/SCALE : 1;
+  const norm = fixed ? 1/SCALE : byte ? 1/256 : 1;
   const pair=method==='direct' ? (a:number, out:Float64Array)=>{
     out[0]=Math.cos(a); out[1]=Math.sin(a);
   } : linear ? (a:number,out:Float64Array)=>{
@@ -38,7 +41,7 @@ export function makeSampler(method: Method, n: number, interpolation = false): S
     const j=Math.floor(a*n/TAU+.5);
     out[0]=read(j+q)*norm;out[1]=read(j)*norm;
   };
-  return {method,n,mode:linear?'linear':'nearest',bytes:table.byteLength,entries,pair,fold};
+  return {method,n,mode:linear?'linear':'nearest',bytes:table.byteLength,entries,table,pair,fold};
 }
 
 export function scan(s:Sampler,samples=16384){

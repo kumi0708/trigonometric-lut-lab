@@ -1,41 +1,48 @@
 <!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#10110f"><meta name="description" content="弾幕を使って三角関数の直接計算とLUTを比較。軌道・誤差・メモリ・実測速度を調べる技術デモ。">
-<title>Trigonometric LUT Lab｜三角関数の計算と参照</title>
-<link rel="stylesheet" href="./ui.css?v=1"></head>
-<body><main>
-<header><div class="rail"><span>GAME OPTIMIZATION LAB <i>///</i> 01</span><a href="#guide">仕組みを見る ↘</a></div>
-<div class="intro"><div><b class="tag">VECTOR PROCESSING / 実験端末</b><h1>Trigonometric <em>LUT Lab</em></h1></div><p>三角関数を、計算するか。<br>それとも、表から読むか。</p></div></header>
-<section aria-label="軌道の比較" class="stage">
-<div class="stagehead"><div><span class="eyebrow">01 / VECTOR VIEW</span><h2>弾幕の軌道を比較</h2></div><div class="transport"><button id="play" type="button">▶ 再生</button><button id="reset" type="button">↺ 初期姿勢</button></div></div>
-<div class="canvasgrid">
-<figure><figcaption><b class="reference">A</b> 直接計算 <code>Math.sin / cos</code></figcaption><canvas id="exact" aria-label="基準となる直接計算の軌道"></canvas></figure>
-<figure><figcaption><b class="candidate">B</b> <span id="activeMethod">Quarter LUT</span> <code id="angleStep">22.5° / STEP</code></figcaption><canvas id="approx" aria-label="選択方式の軌道。破線は直接計算の基準軌道"></canvas></figure>
-</div>
-<div class="caption"><span><i class="swatch cyan"></i>基準</span><span><i class="swatch amber"></i>比較方式</span><span><i class="swatch rose"></i>選択角のずれ</span><span id="frame">静止表示</span></div>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0d2c"><title>32 BYTES — 三角関数を計算しない弾幕シューティング</title>
+<meta name="description" content="すべての弾の向きを、32バイトのsin表から読む弾幕シューティング。表の細かさを変えると、弾の通り道が変わる。">
+<meta property="og:image" content="https://kumi0708.github.io/trigonometric-lut-lab/images/hero.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%230a0d2c' d='M0 0h8v8H0z'/%3E%3Cpath fill='%23ffe94a' d='M1 4h1V2h1V1h1v1h1v3h1v1h1V4h1v2H7v1H6V6H5V5H4V3H3v2H1z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet"><link rel="stylesheet" href="./ui.css?v=2"></head>
+<body>
+<header><a class="brand" href="#/play">32 BYTES</a><nav><a id="tab-play" href="#/play" data-en="Play">遊ぶ</a><a id="tab-lab" href="#/lab" data-en="Lab">ラボ</a><a id="tab-how" href="#/how" data-en="How it works">しくみ</a></nav>
+<div class="right"><button id="mute"></button><button id="lang">English</button><a href="https://github.com/kumi0708/trigonometric-lut-lab">GitHub</a></div></header>
+<main>
+<section id="play"><canvas id="game" aria-label="32 BYTES"></canvas>
+<div id="hud" hidden>
+  <div class="tl"><div><span id="score">0000000</span> <b id="mult">×5</b></div><div id="cpu-box"><span>CPU</span><i><b id="cpu-bar"></b></i><span id="cpu">0%</span><small id="cpu-note"></small></div><div id="chain"></div></div>
+  <div id="boss" hidden><span id="boss-name"></span><i><b id="boss-life"></b></i></div>
+  <div class="tr"><div class="row"><span id="lives"></span><button id="pause" aria-label="Pause">Ⅱ</button></div><div class="dialbox"><button id="coarser" aria-label="粗く / coarser">−</button><div><canvas id="wheel" width="80" height="80"></canvas><b id="table-name"></b><small id="table-size"></small></div><button id="finer" aria-label="細かく / finer">＋</button></div></div>
+  <div class="bl"><small data-en="Direct calc (hold Shift)">直接計算（Shift長押し）</small><i><b id="gauge"></b></i></div>
+  <p id="say" role="status"></p><span id="auto-tag" hidden data-en="Autopilot">自動操縦中</span></div>
+<div id="title"><canvas id="logo"></canvas><h1 data-en="The bullet-hell shooter that never computes trigonometry">三角関数を計算しない弾幕シューティング</h1>
+  <p data-en="Every bullet's direction comes from a 32-byte table.<br>Change the table and the bullets' paths change.">すべての弾の向きを、32バイトの表から読む。<br>表を変えれば、弾の通り道が変わる。</p>
+  <div class="row"><button id="start" class="go" data-en="Launch">出撃</button><button id="watch" data-en="Just watch">見るだけ</button></div>
+  <dl><dt data-en="Arrows / WASD / drag">矢印・WASD・ドラッグ</dt><dd data-en="Move (shots are automatic)">移動（弾は自動で出る）</dd><dt data-en="Z / X / − ＋ buttons">Z / X・−＋ボタン</dt><dd data-en="Coarser table: wider gaps. Finer: higher score">表を粗く＝隙間が広い / 細かく＝高得点</dd><dt data-en="Hold Shift / Space / button">Shift・スペース・ボタン長押し</dt><dd data-en="Compute for real: slowdown becomes slow motion">直接計算に切り替え、処理落ちで避ける</dd></dl><small id="title-n"></small></div>
+<div id="paused" class="card" hidden><h2 data-en="Paused">一時停止</h2><div class="row"><button id="resume" class="go" data-en="Resume">再開</button><button id="quit" data-en="Title">タイトルへ</button></div></div>
+<div id="over" class="card" hidden><h2 id="over-title"></h2><p id="final">0</p><p><span data-en="Best">最高記録</span> <span id="best">0</span></p><p id="over-note"></p><div class="row"><button id="again" class="go"></button><button id="home" data-en="Title">タイトルへ</button></div></div>
+<button id="calc-button" hidden data-en="Direct<br>calc">直接<br>計算</button>
 </section>
-<section class="inputs" aria-label="実験設定">
-<div class="control"><label for="method">比較方式</label><select id="method"><option value="direct">直接計算</option><option value="full">Full LUT / 全周</option><option value="half">Half LUT / 半周</option><option value="quarter" selected>Quarter LUT / 1/4周</option><option value="fixed">Fixed-point LUT / 整数値</option><option value="interp">Interpolated LUT / 線形補間</option></select></div>
-<div class="control"><label for="segments">円周の分割数</label><select id="segments"><option>8</option><option selected>16</option><option>32</option><option>64</option><option>128</option><option>256</option><option>512</option><option>1024</option></select></div>
-<div class="control"><label for="dots">弾の計算数</label><select id="dots"><option>100</option><option value="500" selected>500</option><option value="2000">2,000</option><option value="10000">10,000</option><option value="50000">50,000</option><option value="100000">100,000</option></select></div>
-<div class="control"><label for="pattern">弾幕パターン</label><select id="pattern"><option value="ring">円形波</option><option value="spiral">らせん</option><option value="fan">扇形</option></select></div>
-<div class="control probe"><label for="probe">調べる角度 <output id="probeValue" for="probe">34°</output></label><input id="probe" type="range" min="0" max="359" value="34"></div>
-<div class="toggles"><label><input id="interpolation" type="checkbox"> 線形補間</label><label><input id="ghost" type="checkbox" checked> 基準の破線を重ねる</label></div>
-</section>
-<div class="analysisgrid">
-<section class="report"><span class="eyebrow">02 / ERROR &amp; MEMORY</span><h2>精度と容量</h2>
-<div class="metrics"><div><small>最大ベクトル誤差</small><strong id="max">—</strong></div><div><small>テーブル容量</small><strong id="memory">—</strong></div><div><small>選択角の方向ずれ</small><strong id="deviation">—</strong></div></div>
-<p id="detail">—</p><div id="storage" aria-label="同じ分割数で保存領域を比較"></div><p class="sub">誤差は全周16,384点のサンプル。表示する容量は配列の実バイト数。</p>
-</section>
-<section class="report" aria-labelledby="benchtitle"><span class="eyebrow">03 / TIMING</span><h2 id="benchtitle">この端末で速度を測る</h2><p class="sub">各方式を同じ角度列で比較。描画は含めません。</p>
-<button type="button" class="action" id="bench">実測する ↗</button><div class="sub" id="benchStatus" role="status">未計測</div>
-<div id="benchResults"></div></section>
-</div>
-<section id="guide" class="report guide"><span class="eyebrow">04 / HOW IT WORKS</span><h2>表を小さくしても、全周を作れる</h2><div class="steps">
-<article><h3>01 角度を番号にする</h3><p>円周を N 分割。最近傍なら最も近い番号を選ぶため、N が小さいと違う角度の弾が同じ方向に飛びます。</p></article>
-<article><h3>02 半周・1/4周を再利用</h3><p>半周は符号を反転。1/4周は左右を折り返して符号を反転します。cos は sin を90°ずらして取得します。</p></article>
-<article><h3>03 隣り合う値の間を補間</h3><p>線形補間で向きのずれは小さくなりますが、ベクトル長は厳密に1とは限りません。速さの差は端末ごとに実測できます。</p></article></div>
-<p class="sub">16分割で「線形補間」を切り替えると差が分かりやすくなります。固定小数点モードは値を符号付き16ビット整数で保存し、出力時に実数へ戻します。</p></section>
-<footer><a href="https://github.com/kumi0708/trigonometric-lut-lab">GitHub / ソース・README ↗</a><span>TypeScript + Canvas 2D</span></footer>
-<noscript>このデモにはJavaScriptが必要です。</noscript></main>
-<script type="module" src="./js/app.js?v=1"></script></body></html>
+
+<section id="lab" hidden><div class="labtabs"><button data-lab="table" data-en="Bullets and the table">弾幕と表</button><button data-lab="wave" data-en="Find the gravitational wave">重力波さがし</button></div>
+<div id="lab-table" class="bench"><div class="view" id="lab-view"><canvas id="lab-canvas"></canvas><span class="tag left" data-en="Direct">直接計算</span><span class="tag right-tag" id="tag-right"></span><div id="wipe" role="slider" tabindex="0" aria-label="比較の境目 / divider" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+  <div class="patterns"><button data-pattern="flower" aria-pressed="true" data-en="Flower">花</button><button data-pattern="rose" aria-pressed="false" data-en="Rose">薔薇</button><button data-pattern="spiral" aria-pressed="false" data-en="Galaxy">銀河</button><button data-pattern="ring" aria-pressed="false" data-en="Rings">波紋</button></div>
+  <div id="race-box" hidden><button id="race-close" aria-label="Close">×</button><div id="lanes"></div><p id="race-note" role="status"></p></div></div>
+ <aside><h2 data-en="Steps per circle">1周の段階</h2><div id="steps" class="chips"></div><h2 data-en="How it is stored">持ち方</h2><div id="methods" class="chips"></div><label class="check"><input id="linear" type="checkbox"><span data-en="Blend neighbouring entries">隣の値と混ぜる（線形補間）</span></label>
+  <div class="stats"><div><b id="m-bytes"></b><small data-en="bytes">バイト</small></div><div><b id="m-error"></b><small data-en="max error">最大誤差</small></div><div><b id="m-off"></b><small data-en="off at hand">針のずれ</small></div></div>
+  <div class="inside"><canvas id="dial" width="300" height="300" aria-label="角度を選ぶ円 / angle dial"></canvas><div id="reading"></div></div>
+  <h2 data-en="Inside the ROM: cells light up as bullets read them">ROMの中身　弾が読んだ場所が光る</h2><canvas id="rom" width="640" height="230"></canvas><button id="race" class="go" data-en="Race them on this device">この端末で速さを競走</button></aside></div>
+<div id="lab-wave" class="bench" hidden><div class="view"><canvas id="wave-canvas" aria-label="観測データと照合結果 / data and match map"></canvas><span class="tag left" data-en="Noisy data and the template">雑音だらけの観測データと、重ねた波形</span><span class="tag low" data-en="Match map (across: time, up: mass)">一致度の地図（横：時刻　縦：質量）</span></div>
+ <aside><h2 data-en="A wave is hiding in the noise">雑音の中に、波が1つ隠れている</h2><p data-en="Slide the mass to lay a precomputed waveform over the data. When it fits, the match jumps.">質量を動かすと、先に計算しておいた波形が重なる。合った瞬間、一致度が跳ね上がる。</p><label class="slide"><span data-en="Chirp mass (Suns)">チャープ質量（太陽比）</span><output id="mass-out"></output><input id="mass" type="range" min="0" value="8"></label>
+  <div class="stats"><div><b id="snr"></b><small data-en="match (SNR)">一致度（SN比）</small></div><div><b id="tried"></b><small data-en="templates tried">照合した波形</small></div></div><p id="found" role="status"></p><button id="sweep" class="go" data-en="Match all 96">96種すべてと照合</button><button id="resignal" data-en="Hide another wave">別の波を隠す</button>
+  <p class="fine" data-en="A simplified equal-mass model in white noise, not real data. The real GstLAL search in LIGO's fourth run prepared about 1.82 million templates.">等質量・白色雑音の簡易モデルで、実際の観測データではありません。LIGO第4期観測のGstLAL探索では、約182万種の波形が用意されました。</p></aside></div></section>
+
+<section id="how" hidden><div class="lead"><h1 data-en="Replace <em>computing</em><br>with <em>remembering</em>"><em>計算</em>を<em>記憶</em>で<br>置き換える</h1><p data-en="Computer science from retro games. Every picture here moves and can be touched.">レトロゲームのコンピュータサイエンス。図はどれも動いていて、触れます。</p></div>
+<article><div><h2 data-en="Flying diagonally needs sin and cos">斜めに飛ばすには、sinとcosがいる</h2><p data-en="Each frame, a bullet moves v·cosθ sideways and v·sinθ up. Move your pointer over the picture to aim.">弾は1フレームごとに、横へ v cosθ、縦へ v sinθ 進みます。図の上を指すと、狙う向きが変わります。</p><p id="aim-read" class="read"></p></div><canvas id="how-aim" width="360" height="220"></canvas></article>
+<article><div><h2 data-en="Computing it every time overwhelms the CPU">毎回計算すると、CPUがもたない</h2><p data-en="Left computes, right reads a table. Add bullets and only the left falls behind.">左は毎回計算、右は表を読むだけ。弾を増やすと、左だけがカクつきます。</p><label class="slide"><span data-en="Bullets">弾の数</span><output id="cpu-out">120</output><input id="cpu-count" type="range" min="10" max="600" step="10" value="120"></label><p class="read"><b class="flip" data-en="Compute">計算</b> <span id="fps-calc"></span><br><b class="cos" data-en="Table">表</b> <span id="fps-lut"></span></p><p class="fine" data-en="An illustrative 1.79 MHz machine: we assume 1,500 cycles to compute one sin/cos pair and 40 to look it up. The game uses the same model.">1.79MHzの説明用の仮想機です。sin/cos 1組に、計算は1,500、参照は40サイクルかかると仮定しました。ゲーム中のCPU負荷も同じ式です。</p></div><canvas id="how-cpu" width="360" height="240"></canvas></article>
+<article><div><h2 data-en="Half the circle is enough: 32 bytes">半周あれば足りる。だから32バイト</h2><p data-en="Elite on the NES split the circle into 64 steps and stored only 32. The other half is the same values with the sign flipped, and cos is sin shifted by 90°. Drag the dial.">NES版『Elite』は1周を64段階に分け、32個だけ保存しました。残り半分は符号を反転した同じ値。cosはsinを90°ずらして読みます。円をつまんで回せます。</p><p id="dial-read" class="read"></p><p class="fine"><a href="https://elite.bbcelite.com/nes/bank_7/variable/sne.html" data-en="Elite's table, in the annotated source">Eliteの表（解析されたソース）</a></p></div><canvas id="how-dial" width="360" height="360"></canvas></article>
+<article><div><h2 data-en="The same idea hears black holes collide">同じ発想が、ブラックホールの合体を聴く</h2><p data-en="Solving Einstein's equations on the spot is far too slow. So waveforms for many masses and spins are prepared in advance and compared with the data: about 1.82 million of them in the GstLAL search of LIGO's fourth run.">観測中にアインシュタイン方程式を解く時間はありません。そこで質量やスピンごとの波形を先に用意し、データと照合します。LIGO第4期観測のGstLAL探索では約182万種です。</p><a class="go" href="#/lab/wave" data-en="Find a wave yourself">自分で波をさがす</a></div><canvas id="how-wave" width="360" height="240"></canvas></article>
+</section></main><noscript>このデモにはJavaScriptが必要です。</noscript>
+<script type="module" src="./js/app.js?v=2"></script></body></html>
